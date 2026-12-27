@@ -5,9 +5,13 @@ export const LEHER = new THREE.Vector3(0, 62, 5);
 // Sendi kaki depan kanan: bahu, siku, pergelangan
 const BAHU = new THREE.Vector3(-8.4, 40, 1), SIKU = new THREE.Vector3(-8.4, 26, 2.5), PERGELANGAN = new THREE.Vector3(-7.9, 7.5, 8.6);
 const titikGl = (v: THREE.Vector3) => `vec3(${v.toArray().map((a) => a.toFixed(2)).join(",")})`;
-// Letak dan ukuran bola mata dihitung dari kulit di tepi rongganya, supaya tidak ada celah
-const MATA = new THREE.Vector3(5.8, 73.6, 18.3);
-const JARI_MATA = 2.9;
+
+export type Nama = "qumies" | "milo";
+// Yang membedakan keduanya selain bentuk tubuh. Letak dan ukuran bola mata dihitung dari kulit di tepi rongganya, supaya tidak ada celah
+const CIRI = {
+  qumies: { skala: 1, mata: [5.8, 73.6, 18.3], jariMata: 2.9, pupil: [0.8, 0.9], kelopak: 0.06, iris: [[0.05, 0.056, 0.034], [0.115, 0.12, 0.07]], tepiLid: [0x2e, 0x20, 0x1d], lid: [0x9c, 0x97, 0x93], buluLid: [[172, 169, 166], [174, 171, 168]], kumis: { geser: 0, L: 8, ragam: 5, lebar: 0.085 }, telinga: { dari: 80, sampai: 130, warna: [188, 178, 171] } },
+  milo: { skala: 1.2, mata: [6.1, 74.1, 18.35], jariMata: 2.6, pupil: [0.52, 0.8], kelopak: 0.36, iris: [[0.3, 0.16, 0.04], [0.78, 0.48, 0.14]], tepiLid: [0x6a, 0x48, 0x40], lid: [0xba, 0xa4, 0x94], buluLid: [[186, 169, 155], [195, 180, 167]], kumis: { geser: 0.5, L: 13, ragam: 8, lebar: 0.1 }, telinga: { dari: 205, sampai: 256, warna: [236, 220, 204] } },
+};
 
 const GERAK = /* glsl */ `
 uniform vec3 uKepala; // menoleh, menunduk, memiringkan
@@ -63,8 +67,9 @@ export type Sikap = {
   lirik: [number, number];
 };
 
-export async function muatQumies(jumlahBulu: number) {
-  const res = await fetch("/model/qumies.bin");
+export async function muatKucing(nama: Nama, jumlahBulu: number) {
+  const ciri = CIRI[nama], MATA = new THREE.Vector3(...ciri.mata), JARI_MATA = ciri.jariMata;
+  const res = await fetch(`/model/${nama}.bin`);
   if (!res.ok) throw new Error(`Model tidak termuat (${res.status})`);
   const b = await res.arrayBuffer();
   const [nv, ni] = new Uint32Array(b, 0, 2);
@@ -79,6 +84,7 @@ export async function muatQumies(jumlahBulu: number) {
     uElus: { value: new THREE.Vector3(0, -999, 0) }, uArahElus: { value: new THREE.Vector3() }, uKuatElus: { value: 0 }, uWaktu: { value: 0 },
   };
   const grup = new THREE.Group();
+  grup.scale.setScalar(ciri.skala);
 
   // ---- kulit
   const kulitWarna = new Float32Array(nv * 3);
@@ -137,16 +143,16 @@ normal = normalize(normal + riak*.13*smoothstep(.6,.1,fwidth(pr.x)+fwidth(pr.y))
   for (const s of [1, -1]) {
     for (let k = 0; k < 9; k++) {
       const r = Math.floor(k / 3), c = k % 3;
-      khusus.push({ p: [s * (2.5 + c * 0.9), 66.7 - r * 0.95, 24.6 - c * 1.1], n: [s * 0.75, 0, 0.66], d: [s * 0.95, 0.02 - r * 0.22 + acak() * 0.12, 0.1 - c * 0.18], L: 8 + acak() * 5, lebar: 0.085, warna: [235, 230, 220], w: [255, 128, 0, 0], angkat: 0.35 });
+      khusus.push({ p: [s * (2.5 + ciri.kumis.geser + c * 0.9), 66.7 - r * 0.95, 24.6 - c * 1.1], n: [s * 0.75, 0, 0.66], d: [s * 0.95, 0.02 - r * 0.22 + acak() * 0.12, 0.1 - c * 0.18], L: ciri.kumis.L + acak() * ciri.kumis.ragam, lebar: ciri.kumis.lebar, warna: [235, 230, 220], w: [255, 128, 0, 0], angkat: 0.35 });
     }
     for (let k = 0; k < 3; k++) khusus.push({ p: [s * (5.4 + k * 0.9), 78.3, 15.2 - k * 0.5], n: [s * 0.2, 0.6, 0.75], d: [s * (0.2 + k * 0.25), 0.95, 0], L: 5 + acak() * 2.5, lebar: 0.07, warna: [230, 224, 212], w: [255, 128, 0, 0], angkat: 0.45 });
   }
   // Rambut halus yang jarang di dalam telinga
   for (let i = 0; i < nv; i++) {
     const e = (w[i * 4 + 1] - 128) / 127;
-    if (Math.abs(e) > 0.02 && Math.abs(e) < 0.75 && fur[i * 4] === 0 && col[i * 4] > 80 && col[i * 4] < 130 && nor[i * 4 + 2] > 20 && acak() < 0.22) {
+    if (Math.abs(e) > 0.02 && Math.abs(e) < 0.75 && fur[i * 4] === 0 && col[i * 4] > ciri.telinga.dari && col[i * 4] < ciri.telinga.sampai && nor[i * 4 + 2] > 20 && acak() < 0.22) {
       const s = Math.sign(e);
-      khusus.push({ p: [...pos.subarray(i * 3, i * 3 + 3)], n: [nor[i * 4] / 127, nor[i * 4 + 1] / 127, nor[i * 4 + 2] / 127], d: [s * (0.35 + acak() * 0.6), 0.35 + acak() * 0.65, 0.15 + acak() * 0.25], L: 2 + acak() * 4.5, lebar: 0.085, warna: [188, 178, 171], w: [...w.subarray(i * 4, i * 4 + 4)], angkat: 0.4 });
+      khusus.push({ p: [...pos.subarray(i * 3, i * 3 + 3)], n: [nor[i * 4] / 127, nor[i * 4 + 1] / 127, nor[i * 4 + 2] / 127], d: [s * (0.35 + acak() * 0.6), 0.35 + acak() * 0.65, 0.15 + acak() * 0.25], L: 2 + acak() * 4.5, lebar: 0.085, warna: ciri.telinga.warna, w: [...w.subarray(i * 4, i * 4 + 4)], angkat: 0.4 });
     }
   }
   const N = jumlahBulu + khusus.length;
@@ -247,16 +253,16 @@ vSinar = vec2(sinar*.25, t);`)
   const kepala = new THREE.Group();
   kepala.rotation.order = "YXZ";
   grup.add(kepala);
-  const uPupil = { value: 0.5 };
+  const uPupil = { value: 0.5 }, uIris = { value: ciri.iris.map((v) => new THREE.Vector3(...v)) };
   const bahanMata = new THREE.MeshPhysicalMaterial({ roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 });
   bahanMata.onBeforeCompile = (s) => {
-    s.uniforms.uPupil = uPupil;
+    s.uniforms.uPupil = uPupil; s.uniforms.uIris = uIris;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = normalize(position);");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; uniform float uPupil;")
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; uniform float uPupil; uniform vec3 uIris[2];")
       .replace("#include <color_fragment>", `
 float a = acos(clamp(vP.z,-1.,1.)); float pu = length(vec2(vP.x*1.22, vP.y)); float sudut = atan(vP.y, vP.x);
 float serat = .5+.5*sin(sudut*46.+sin(sudut*13.)*2.);
-vec3 iris = mix(vec3(.05,.056,.034), vec3(.115,.12,.07), smoothstep(uPupil,.9,pu))*(.8+.35*serat);
+vec3 iris = mix(uIris[0], uIris[1], smoothstep(uPupil,.9,pu))*(.8+.35*serat);
 vec3 c = mix(vec3(.004), iris, smoothstep(uPupil-.05, uPupil+.05, pu));
 c = mix(c, vec3(.03,.02,.018), smoothstep(.98,1.2,a));
 diffuseColor.rgb = c;`)
@@ -270,7 +276,7 @@ outgoingLight = outgoingLight*.45 + vec3(1.,.97,.92)*(.35*smoothstep(.978,.988,d
   const lidC = new Float32Array(lidG.attributes.position.count * 3);
   for (let i = 0; i < lidG.attributes.position.count; i++) {
     const t = THREE.MathUtils.smoothstep(lidG.attributes.position.getY(i) / JARI_MATA, 0.13, 0.3);
-    const a = [0x2e, 0x20, 0x1d], z = [0x9c, 0x97, 0x93];
+    const a = ciri.tepiLid, z = ciri.lid;
     for (let k = 0; k < 3; k++) lidC[i * 3 + k] = linear[Math.round(a[k] + (z[k] - a[k]) * t)];
   }
   lidG.setAttribute("color", new THREE.BufferAttribute(lidC, 3));
@@ -293,7 +299,7 @@ outgoingLight = outgoingLight*.45 + vec3(1.,.97,.92)*(.35*smoothstep(.978,.988,d
     m.rotation.set(0, s * 0.3, s * 0.2);
     const bola = new THREE.Mesh(bolaG, bahanMata), atas = new THREE.Mesh(lidG, bahanLid), bawah = new THREE.Mesh(lidG, bahanLid);
     const putar = new THREE.Group(); putar.rotation.z = Math.PI; putar.add(bawah);
-    atas.add(buluLid([172, 169, 166])); bawah.add(buluLid([174, 171, 168]));
+    atas.add(buluLid(ciri.buluLid[0])); bawah.add(buluLid(ciri.buluLid[1]));
     m.add(bola, atas, putar); kepala.add(m);
     return { grup: m, bola, atas, bawah, s };
   });
@@ -318,7 +324,7 @@ outgoingLight = outgoingLight*.45 + vec3(1.,.97,.92)*(.35*smoothstep(.978,.988,d
   };
 
   return {
-    kaki, bayang, grup, kepala, sentuh, bulu, penuh: N, uniforms,
+    nama, skala: ciri.skala, pupil: ciri.pupil, kelopak: ciri.kelopak, kaki, bayang, grup, kepala, sentuh, bulu, penuh: N, uniforms,
     atur(s: Sikap) {
       uniforms.uKepala.value.set(s.toleh, s.tunduk, s.miring); uniforms.uGeser.value.copy(s.geser);
       uniforms.uTelinga.value.set(...s.telinga); uniforms.uEkor.value.set(...s.ekor); aturKaki(s.kaki); uniforms.uNapas.value = s.napas;
@@ -333,4 +339,4 @@ outgoingLight = outgoingLight*.45 + vec3(1.,.97,.92)*(.35*smoothstep(.978,.988,d
     },
   };
 }
-export type Qumies = Awaited<ReturnType<typeof muatQumies>>;
+export type Model = Awaited<ReturnType<typeof muatKucing>>;

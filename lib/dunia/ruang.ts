@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { buatDesain } from "./desain";
 import { FOTO, buatFoto } from "./foto";
+import type { Nama } from "./qumies";
 import type { Pabrik } from "./bahan";
 import { FASE } from "./lensa";
 
@@ -149,13 +150,13 @@ normal = normalize(normal - normalMatrix*vec3(lereng, 0.));`);
   return { lampu, tablet, muka, bola, layar, tl, kanvasLayar: cl };
 }
 
-// ---- layar iPad: desain di Canva, lalu foto Qumies satu per satu
+// ---- layar iPad: desain di Canva, lalu foto kucing yang sedang tampil satu per satu
 export function buatLayar(x: CanvasRenderingContext2D, W: number, H: number) {
   const pusat = { x: 0.5, y: 0.5 }, desain = buatDesain(x, W, H, pusat), foto = buatFoto(x, W, H); let ke = -1;
   return {
     pusat,
     /** Pindah ke layar berikutnya. Mengembalikan nomor fotonya, atau -1 untuk Canva */
-    ganti() { ke = ke + 1 < FOTO.length ? ke + 1 : -1; if (ke >= 0) { foto.buka(ke); pusat.x = 0.68; pusat.y = 0.5; } return ke; },
+    ganti(hadir: Nama[]) { do ke++; while (ke < FOTO.length && !FOTO[ke].siapa.some((n) => hadir.includes(n))); if (ke >= FOTO.length) ke = -1; if (ke >= 0) { foto.buka(ke); pusat.x = 0.68; pusat.y = 0.5; } return ke; },
     gambar(dt: number) { if (ke >= 0) return foto.gambar(dt); desain(dt); return true; },
   };
 }

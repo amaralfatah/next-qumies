@@ -1,13 +1,20 @@
-// Album foto Qumies di layar iPad. Untuk menambah foto, taruh berkasnya di public/foto lalu tulis judulnya di sini.
-export const FOTO = [
-  { berkas: "depan-ipad", judul: "Menemani di depan iPad" },
-  { berkas: "memandang-jauh", judul: "Memandang jauh" },
-  { berkas: "tepi-meja", judul: "Di tepi meja lantai" },
-  { berkas: "berdua-di-jendela", judul: "Berdua di jendela" },
-  { berkas: "di-pangkuan", judul: "Rebahan di pangkuan" },
-  { berkas: "menatapmu", judul: "Menatapmu" },
-  { berkas: "duduk-manis", judul: "Duduk manis" },
-  { berkas: "menoleh-sebentar", judul: "Menoleh sebentar" },
+import type { Nama } from "./qumies";
+
+// Album foto di layar iPad. Untuk menambah foto, taruh berkasnya di public/foto lalu tulis judul dan siapa yang ada di fotonya di sini.
+export const FOTO: { berkas: string; judul: string; siapa: Nama[] }[] = [
+  { berkas: "depan-ipad", judul: "Menemani di depan iPad", siapa: ["qumies"] },
+  { berkas: "memandang-jauh", judul: "Memandang jauh", siapa: ["qumies"] },
+  { berkas: "tepi-meja", judul: "Di tepi meja lantai", siapa: ["qumies"] },
+  { berkas: "berdua-di-jendela", judul: "Berdua di jendela", siapa: ["qumies"] },
+  { berkas: "di-pangkuan", judul: "Rebahan di pangkuan", siapa: ["qumies"] },
+  { berkas: "menatapmu", judul: "Menatapmu", siapa: ["qumies"] },
+  { berkas: "duduk-manis", judul: "Duduk manis", siapa: ["qumies"] },
+  { berkas: "menoleh-sebentar", judul: "Menoleh sebentar", siapa: ["qumies"] },
+  { berkas: "berdua-depan-ipad", judul: "Berdua di depan iPad", siapa: ["qumies", "milo"] },
+  { berkas: "tidur-berdampingan", judul: "Tidur berdampingan", siapa: ["qumies", "milo"] },
+  { berkas: "di-dalam-kardus", judul: "Di dalam kardus", siapa: ["milo"] },
+  { berkas: "di-atas-kotak", judul: "Duduk di atas kotak", siapa: ["milo"] },
+  { berkas: "menengadah", judul: "Menengadah", siapa: ["milo"] },
 ];
 
 export function buatFoto(x: CanvasRenderingContext2D, W: number, H: number) {

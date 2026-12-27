@@ -66,6 +66,8 @@ void main(){
   return {
     hambur: hambur.uniforms,
     ukuran(w: number, h: number) { utama.setSize(w, h); kabut.setSize(Math.ceil(w / 4), Math.ceil(h / 4)); susun.uniforms.uPiksel.value.set(w, h); },
+    /** Lupakan gambar sebelumnya, supaya perpindahan kucing tidak terlihat kabur */
+    segar() { pertama = true; },
     // Dipanggil sekali per gambar, setelah semua benda berada di tempat barunya
     gambar(scene: THREE.Scene, kamera: THREE.PerspectiveCamera, gerak: { bola: THREE.Object3D; jariBola: number; kepala: THREE.Object3D; grup: THREE.Object3D; kaki: THREE.Matrix4; siku: THREE.Vector3; ujung: THREE.Vector3 }, waktu: number, kuat: number) {
       renderer.setRenderTarget(utama); renderer.render(scene, kamera);
