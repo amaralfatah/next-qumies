@@ -4,7 +4,6 @@ import { buatRuang, buatLayar, MEJA, TABLET } from "./ruang";
 import { buatSuara } from "./suara";
 import { cahayaRuangan, pabrikBahan } from "./bahan";
 import { buatLensa } from "./lensa";
-import { buatDebu } from "./debu";
 
 export type Kabar = { mendengkur?: boolean; menepuk?: boolean; foto?: number; intip?: number; tos?: "siap" | "kena" | "selesai" };
 const { clamp, damp, lerp, smoothstep } = THREE.MathUtils;
@@ -20,7 +19,7 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
   const kamera = new THREE.PerspectiveCamera(30, 1, 10, 1500);
   const pabrik = pabrikBahan(renderer, kecil ? 512 : 1024), cahaya = cahayaRuangan(renderer); scene.environment = cahaya.texture; scene.environmentIntensity = 1.45;
   const ruang = buatRuang(scene, pabrik, kecil), suara = buatSuara();
-  const lensa = buatLensa(renderer, ruang.lampu, kecil), debu = buatDebu(renderer, ruang.lampu, kecil ? 36 : 56, kecil); scene.add(debu.titik);
+  const lensa = buatLensa(renderer, ruang.lampu, kecil);
   let q: Awaited<ReturnType<typeof muatQumies>>;
   try { q = await muatQumies(kecil ? 62000 : 125000); } catch (e) { renderer.dispose(); throw e; }
   q.grup.position.copy(PIJAK); q.grup.rotation.y = HADAP; scene.add(q.grup); q.grup.updateMatrixWorld(true);
@@ -40,7 +39,7 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
     kamera.position.set(pusat.x + Math.sin(y) * Math.cos(p) * jarak, pusat.y + Math.sin(p) * jarak, pusat.z + Math.cos(y) * Math.cos(p) * jarak); kamera.lookAt(pusat);
   };
   let rinci = 1, tertutup = 0;
-  const ukur = () => { const r = kanvas.getBoundingClientRect(); renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2.9e6 / Math.max(1, r.width * r.height))) * rinci); renderer.setSize(r.width, r.height, false); lensa.ukuran(kanvas.width, kanvas.height); debu.tinggi(kanvas.height); kamera.aspect = r.width / Math.max(1, r.height); kamera.clearViewOffset(); kamera.updateProjectionMatrix(); const pose = [putar, naik, dekat, intip]; putar = naik = intip = 0; dekat = 1; aturKamera();
+  const ukur = () => { const r = kanvas.getBoundingClientRect(); renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2.9e6 / Math.max(1, r.width * r.height))) * rinci); renderer.setSize(r.width, r.height, false); lensa.ukuran(kanvas.width, kanvas.height); kamera.aspect = r.width / Math.max(1, r.height); kamera.clearViewOffset(); kamera.updateProjectionMatrix(); const pose = [putar, naik, dekat, intip]; putar = naik = intip = 0; dekat = 1; aturKamera();
     // Kalau tombol menutupi kaki Qumies, geser gambarnya naik secukupnya
     kamera.updateMatrixWorld(); const kaki = 0.5 - tampung.set(PIJAK.x, 0, PIJAK.z + 10).project(kamera).y / 2, naikkan = clamp(kaki + 0.01 - (1 - tertutup / Math.max(1, r.height)), 0, 0.2);
     if (naikkan > 0) kamera.setViewOffset(r.width, r.height, 0, naikkan * r.height, r.width, r.height);
@@ -126,7 +125,7 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
   const TUNGGU_TOS = 6, telapak = new THREE.Vector3();
   let tos = -99, tosKena = -99, tosAktif = false;
   const menungguTos = () => tosAktif && tosKena < tos && jam - tos > 0.3 && jam - tos < TUNGGU_TOS;
-  const sambutTos = () => { tosKena = jam; suara.ketuk(0.9); kabari({ tos: "kena" }); };
+  const sambutTos = () => { tosKena = jam; suara.ketuk(1.5, 0.3); kabari({ tos: "kena" }); };
   const kenaTelapak = () => {
     if (!menungguTos()) return false;
     q.grup.localToWorld(telapak.copy(q.kaki.telapak)).project(kamera);
@@ -138,14 +137,6 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
   let jam = 0, perhatian: "layar" | "kamu" | "jauh" = "kamu", gantiPerhatian = 3.5, kedip = -9, kedipLagi = 2, kedipLambat = false, telingaLagi = 3, telingaKe = 0, telingaT = -9, dengkur = 0, dulu = false, bolaMenarik = -99;
   const s: Sikap = { toleh: 0, tunduk: 0, miring: 0, geser: new THREE.Vector3(), telinga: [0, 0, 0, 0], ekor: [0, 0, 0], kaki: [0, 0, 0, 0], napas: 0, pejam: 0, pupil: 0.5, lirik: [0, 0] };
   const incar = new THREE.Vector3(), incarHalus = new THREE.Vector3(0, 60, 200), l = new THREE.Vector3();
-  // Yang menggerakkan debu: bola yang melaju, atau tanganmu
-  const tiup = new THREE.Vector3(0, -999, 0), tiupV = new THREE.Vector3(), jariLama = new THREE.Vector3();
-  const hembus = (dt: number) => {
-    if (Math.hypot(bola.v.x, bola.v.z) > 20) { tiup.copy(bola.p); tiupV.copy(bola.v).multiplyScalar(0.5); }
-    else if (jam - jari.waktu < 0.3 && dt > 0) { tiup.copy(jari.titik); tiupV.copy(jari.titik).sub(jariLama).divideScalar(dt).multiplyScalar(0.25).clampLength(0, 70); }
-    else tiupV.set(0, 0, 0);
-    jariLama.copy(jari.titik); debu.jalan(dt, jam, tiup, tiupV);
-  };
   // Letak kaki depan kanan di dunia, untuk kabur geraknya
   const mKaki = new THREE.Matrix4();
   const gambar = () => {
@@ -156,7 +147,7 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
   const langkah = (dt: number) => {
     jam += dt; const pelan = tenang.matches ? 0.35 : 1;
     if (layar.gambar(dt * pelan)) ruang.tl.needsUpdate = true;
-    jalanBola(dt); hembus(dt * pelan);
+    jalanBola(dt);
     if (jam < elusOtomatis) { const a = jam * 3.4; titikElus.set(Math.sin(a) * 7, 85, 6 + Math.cos(a) * 5); arahElus.set(Math.cos(a), 0.1, -Math.sin(a)).normalize(); bagian = "kepala"; sisiElus = Math.sin(a * 0.4) * 0.6; elus = Math.min(1, elus + dt * 1.4); wEl = jam; }
     if (jam - wEl > 0.5) elus = Math.max(0, elus - dt * 0.4);
     dengkur = damp(dengkur, smoothstep(elus, 0.12, 0.7), 2.4, dt); suara.dengkur(dengkur);
@@ -247,7 +238,7 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
     berhenti() {
       hidup = false; cancelAnimationFrame(id); ro.disconnect(); suara.tutup(); document.removeEventListener("visibilitychange", tampak);
       kanvas.removeEventListener("pointerdown", turun); kanvas.removeEventListener("pointermove", gerak); kanvas.removeEventListener("pointerup", lepas); kanvas.removeEventListener("pointercancel", lepas); kanvas.removeEventListener("wheel", roda);
-      scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of [o.material].flat()) { (m as THREE.MeshStandardMaterial).map?.dispose(); m.dispose(); } } }); lensa.buang(); debu.buang(); pabrik.buang(); cahaya.dispose(); renderer.dispose();
+      scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); for (const m of [o.material].flat()) { (m as THREE.MeshStandardMaterial).map?.dispose(); m.dispose(); } } }); lensa.buang(); pabrik.buang(); cahaya.dispose(); renderer.dispose();
     },
   };
 }

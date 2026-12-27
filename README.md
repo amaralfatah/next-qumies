@@ -18,7 +18,6 @@ npm run dev
 | `lib/dunia/ruang.ts` | Meja, iPad, selimut, tirai, jendela, dan lampu kamar |
 | `lib/dunia/bahan.ts` | Tekstur PBR yang dihitung di GPU, dan cahaya ruangan |
 | `lib/dunia/lensa.ts` | Hamburan cahaya di udara, kabur gerak, dan rona warna foto |
-| `lib/dunia/debu.ts` | Partikel debu yang dihitung di GPU |
 | `lib/dunia/desain.ts` | Layar iPad saat mendesain di Canva |
 | `lib/dunia/foto.ts` | Foto Qumies di layar iPad beserta judulnya. Berkas fotonya ada di `public/foto` |
 | `lib/dunia/suara.ts` | Dengkuran dan bunyi bola |

@@ -21,11 +21,11 @@ export function buatSuara() {
   return {
     siap,
     dengkur(k: number) { if (ctx && gDengkur) gDengkur.gain.setTargetAtTime(k * 0.9, ctx.currentTime, 0.25); },
-    ketuk(kuat: number) {
+    ketuk(kuat: number, batas = 0.16) {
       if (!ctx || kuat < 0.03) return;
       const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
       o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(85, t + 0.09);
-      g.gain.setValueAtTime(Math.min(0.16, kuat * 0.2), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+      g.gain.setValueAtTime(Math.min(batas, kuat * 0.2), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
       o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.15);
     },
     tutup() { void ctx?.close(); },
