@@ -14,7 +14,7 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
   const kecil = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
   const tenang = matchMedia("(prefers-reduced-motion: reduce)");
   const renderer = new THREE.WebGLRenderer({ canvas: kanvas, antialias: false, powerPreference: "high-performance" });
-  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.16;
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.84;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(); scene.background = new THREE.Color("#cfc7bd");
   const kamera = new THREE.PerspectiveCamera(30, 1, 10, 1500);
@@ -183,7 +183,7 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
     if (jam > kedipLagi) { kedip = jam; kedipLambat = Math.random() < 0.3; kedipLagi = jam + 2.4 + Math.random() * 4.5; }
     const lamaKedip = kedipLambat ? 0.95 : 0.2, tk = (jam - kedip) / lamaKedip, kd = tk > 0 && tk < 1 ? Math.sin(Math.PI * tk) ** 0.7 : 0;
     s.pejam = Math.max(kd, damp(s.pejam, e * 0.97, 5, dt)); if (kd === 0 && e < 0.02) s.pejam = damp(s.pejam, 0.06, 14, dt);
-    s.pupil = damp(s.pupil, jam - bolaMenarik < 1.6 ? 0.84 : 0.68, 3, dt);
+    s.pupil = damp(s.pupil, jam - bolaMenarik < 1.6 ? 0.9 : 0.8, 3, dt);
 
     if (jam > telingaLagi) { telingaT = jam; telingaKe = Math.random() < 0.5 ? 0 : 1; telingaLagi = jam + 3 + Math.random() * 6; }
     const tt = jam - telingaT, sentak = tt < 0.42 ? Math.sin(tt * 30) * Math.exp(-tt * 7) * 0.34 * pelan : 0, rebah = e * 0.22 * diKepala, buru = jam - bolaMenarik < 1.6 ? -0.16 : 0;
@@ -243,7 +243,7 @@ export async function mulai(kanvas: HTMLCanvasElement, kabari: (k: Kabar) => voi
     /** Tinggi bagian bawah layar yang tertutup tombol, dalam piksel CSS */
     sisakan(tinggi: number) { if (tinggi === tertutup) return; tertutup = tinggi; ukur(); gambar(); },
     // Untuk pemeriksaan: menjalankan waktu tanpa menunggu layar
-    uji: { langkah, gambar, sikap: s, bola, kamera: (y: number, p: number, d: number) => { putar = putarT = y; naik = naikT = p; dekat = dekatT = d; aturKamera(); }, lampu: ruang.lampu, lensa, scene, renderer, info: () => ({ mutu, helai: q.bulu.geometry.instanceCount, dengkur, elus, jam, segitiga: renderer.info.render.triangles }) },
+    uji: { langkah, gambar, sikap: s, pose: () => q.atur(s), bola, kamera: (y: number, p: number, d: number) => { putar = putarT = y; naik = naikT = p; dekat = dekatT = d; aturKamera(); }, lampu: ruang.lampu, lensa, scene, renderer, info: () => ({ mutu, helai: q.bulu.geometry.instanceCount, dengkur, elus, jam, segitiga: renderer.info.render.triangles }) },
     berhenti() {
       hidup = false; cancelAnimationFrame(id); ro.disconnect(); suara.tutup(); document.removeEventListener("visibilitychange", tampak);
       kanvas.removeEventListener("pointerdown", turun); kanvas.removeEventListener("pointermove", gerak); kanvas.removeEventListener("pointerup", lepas); kanvas.removeEventListener("pointercancel", lepas); kanvas.removeEventListener("wheel", roda);

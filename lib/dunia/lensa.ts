@@ -14,7 +14,7 @@ export function buatLensa(renderer: THREE.WebGLRenderer, lampu: THREE.Directiona
   const uBalik = { value: new THREE.Matrix4() }, uKam = { value: new THREE.Vector3() }, uArah = { value: new THREE.Vector3() };
   const hambur = new THREE.ShaderMaterial({
     defines: { LANGKAH: kecil ? 8 : 12 }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERT,
-    uniforms: { tDalam: { value: utama.depthTexture }, tBayang: { value: null }, uBalik, uKam, uArah, uMatriks: { value: lampu.shadow.matrix }, uSurya: { value: new THREE.Color() }, uLangit: { value: new THREE.Color("#a9bfd0").multiplyScalar(0.06) }, uWaktu: { value: 0 }, uRapat: { value: 0.00125 } },
+    uniforms: { tDalam: { value: utama.depthTexture }, tBayang: { value: null }, uBalik, uKam, uArah, uMatriks: { value: lampu.shadow.matrix }, uSurya: { value: new THREE.Color() }, uLangit: { value: new THREE.Color("#a9bfd0").multiplyScalar(0.06) }, uWaktu: { value: 0 }, uRapat: { value: 0.0004375 } },
     fragmentShader: `precision highp sampler2DShadow; varying vec2 vUv; uniform sampler2D tDalam; uniform sampler2DShadow tBayang; uniform mat4 uBalik,uMatriks; uniform vec3 uKam,uArah,uSurya,uLangit; uniform float uWaktu,uRapat;
 ${IGN} ${DUNIA} ${FASE}
 float sinar(vec3 p){ vec3 s=(uMatriks*vec4(p,1.)).xyz; if(any(lessThan(s,vec3(0.)))||any(greaterThan(s,vec3(1.)))) return 0.; return texture(tBayang,vec3(s.xy,s.z-.001)); }
@@ -57,6 +57,8 @@ void main(){
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // Rona foto Qumies: warna agak redup dan bagian gelapnya sedikit terangkat
+  float te=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722)); gl_FragColor.rgb=mix(vec3(te),gl_FragColor.rgb,.9)*.98+vec3(.012,.01,.011);
   gl_FragColor.rgb+=(ign(gl_FragCoord.xy+17.)-.5)/200.;
 }` });
   const quad = new FullScreenQuad(), VP = new THREE.Matrix4(), balik = new THREE.Matrix4();

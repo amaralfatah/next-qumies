@@ -16,8 +16,8 @@ const smooth = (v: number) => { const t = Math.min(1, Math.max(0, v)); return t 
 export const MEJA = { x: -14, z: 12, w: 322, d: 200 };
 export const TABLET = { x: -96, z: -14, putar: 0.42, w: 97, h: 70 };
 
-// Cahaya jatuh dari jendela di dinding kanan
-const ARAH_SURYA = new THREE.Vector3(400, 250, 170).normalize(), TUJU_SURYA = new THREE.Vector3(-8, 24, 4);
+// Lampu kamar yang lembut dari atas, agak di depan kanan, seperti di foto-foto Qumies
+const ARAH_SURYA = new THREE.Vector3(170, 400, 300).normalize(), TUJU_SURYA = new THREE.Vector3(-8, 24, 4);
 const JENDELA = { x: 420, z: 186, y: 292, w: 150, h: 196 };
 
 export function buatRuang(scene: THREE.Scene, pabrik: Pabrik, kecil: boolean) {
@@ -143,8 +143,8 @@ normal = normalize(normal - normalMatrix*vec3(lereng, 0.));`);
   const isi = new THREE.Mesh(new THREE.SphereGeometry(5.5, 32, 24), new THREE.MeshStandardMaterial({ color: "#5c1220", roughness: 1 })); isi.castShadow = true; bola.add(isi); scene.add(bola);
 
   // Cahaya
-  const lampu = new THREE.DirectionalLight("#ffedd6", 4.1); lampu.target.position.copy(TUJU_SURYA); lampu.position.copy(TUJU_SURYA).addScaledVector(ARAH_SURYA, 760); lampu.castShadow = true;
-  lampu.shadow.mapSize.setScalar(kecil ? 2048 : 4096); Object.assign(lampu.shadow.camera, { left: -330, right: 330, top: 300, bottom: -260, near: 20, far: 1500 }); lampu.shadow.bias = -0.0004; lampu.shadow.normalBias = 0.7; lampu.shadow.radius = kecil ? 2.5 : 5;
+  const lampu = new THREE.DirectionalLight("#fff5ec", 1.75); lampu.target.position.copy(TUJU_SURYA); lampu.position.copy(TUJU_SURYA).addScaledVector(ARAH_SURYA, 760); lampu.castShadow = true;
+  lampu.shadow.mapSize.setScalar(kecil ? 2048 : 4096); Object.assign(lampu.shadow.camera, { left: -330, right: 330, top: 300, bottom: -260, near: 20, far: 1500 }); lampu.shadow.bias = -0.0004; lampu.shadow.normalBias = 0.7; lampu.shadow.radius = kecil ? 5 : 10;
   scene.add(lampu, lampu.target);
   return { lampu, tablet, muka, bola, layar, tl, kanvasLayar: cl };
 }

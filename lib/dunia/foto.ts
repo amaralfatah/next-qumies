@@ -5,6 +5,9 @@ export const FOTO = [
   { berkas: "tepi-meja", judul: "Di tepi meja lantai" },
   { berkas: "berdua-di-jendela", judul: "Berdua di jendela" },
   { berkas: "di-pangkuan", judul: "Rebahan di pangkuan" },
+  { berkas: "menatapmu", judul: "Menatapmu" },
+  { berkas: "duduk-manis", judul: "Duduk manis" },
+  { berkas: "menoleh-sebentar", judul: "Menoleh sebentar" },
 ];
 
 export function buatFoto(x: CanvasRenderingContext2D, W: number, H: number) {

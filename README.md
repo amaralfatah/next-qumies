@@ -15,9 +15,9 @@ npm run dev
 | `public/model/qumies.bin` | Hasil skrip di atas |
 | `lib/dunia/qumies.ts` | Bulu, mata, dan gerak tubuh |
 | `lib/dunia/index.ts` | Kamera, sentuhan, bola, dan perilaku |
-| `lib/dunia/ruang.ts` | Meja, iPad, selimut, tirai, jendela, dan cahaya |
+| `lib/dunia/ruang.ts` | Meja, iPad, selimut, tirai, jendela, dan lampu kamar |
 | `lib/dunia/bahan.ts` | Tekstur PBR yang dihitung di GPU, dan cahaya ruangan |
-| `lib/dunia/lensa.ts` | Hamburan cahaya di udara dan kabur gerak |
+| `lib/dunia/lensa.ts` | Hamburan cahaya di udara, kabur gerak, dan rona warna foto |
 | `lib/dunia/debu.ts` | Partikel debu yang dihitung di GPU |
 | `lib/dunia/desain.ts` | Layar iPad saat mendesain di Canva |
 | `lib/dunia/foto.ts` | Foto Qumies di layar iPad beserta judulnya. Berkas fotonya ada di `public/foto` |

@@ -5,8 +5,9 @@ export const LEHER = new THREE.Vector3(0, 62, 5);
 // Sendi kaki depan kanan: bahu, siku, pergelangan
 const BAHU = new THREE.Vector3(-8.4, 40, 1), SIKU = new THREE.Vector3(-8.4, 26, 2.5), PERGELANGAN = new THREE.Vector3(-7.9, 7.5, 8.6);
 const titikGl = (v: THREE.Vector3) => `vec3(${v.toArray().map((a) => a.toFixed(2)).join(",")})`;
-const MATA = new THREE.Vector3(6.3, 74.2, 17.5);
-const JARI_MATA = 2.5;
+// Letak dan ukuran bola mata dihitung dari kulit di tepi rongganya, supaya tidak ada celah
+const MATA = new THREE.Vector3(5.8, 73.6, 18.3);
+const JARI_MATA = 2.9;
 
 const GERAK = /* glsl */ `
 uniform vec3 uKepala; // menoleh, menunduk, memiringkan
@@ -136,16 +137,16 @@ normal = normalize(normal + riak*.13*smoothstep(.6,.1,fwidth(pr.x)+fwidth(pr.y))
   for (const s of [1, -1]) {
     for (let k = 0; k < 9; k++) {
       const r = Math.floor(k / 3), c = k % 3;
-      khusus.push({ p: [s * (3.4 + c * 0.9), 66.9 - r * 1.1, 22.6 - c * 1.1], n: [s * 0.75, 0, 0.66], d: [s * 0.95, 0.12 - r * 0.2 + acak() * 0.12, 0.1 - c * 0.18], L: 13 + acak() * 6, lebar: 0.13, warna: [235, 230, 220], w: [255, 128, 0, 0], angkat: 0.35 });
+      khusus.push({ p: [s * (2.5 + c * 0.9), 66.7 - r * 0.95, 24.6 - c * 1.1], n: [s * 0.75, 0, 0.66], d: [s * 0.95, 0.02 - r * 0.22 + acak() * 0.12, 0.1 - c * 0.18], L: 8 + acak() * 5, lebar: 0.085, warna: [235, 230, 220], w: [255, 128, 0, 0], angkat: 0.35 });
     }
-    for (let k = 0; k < 3; k++) khusus.push({ p: [s * (5.4 + k * 0.9), 78.3, 17.2 - k * 0.5], n: [s * 0.2, 0.6, 0.75], d: [s * (0.2 + k * 0.25), 0.95, 0], L: 8 + acak() * 3, lebar: 0.1, warna: [230, 224, 212], w: [255, 128, 0, 0], angkat: 0.45 });
+    for (let k = 0; k < 3; k++) khusus.push({ p: [s * (5.4 + k * 0.9), 78.3, 15.2 - k * 0.5], n: [s * 0.2, 0.6, 0.75], d: [s * (0.2 + k * 0.25), 0.95, 0], L: 5 + acak() * 2.5, lebar: 0.07, warna: [230, 224, 212], w: [255, 128, 0, 0], angkat: 0.45 });
   }
   // Rambut halus yang jarang di dalam telinga
   for (let i = 0; i < nv; i++) {
     const e = (w[i * 4 + 1] - 128) / 127;
-    if (Math.abs(e) > 0.02 && Math.abs(e) < 0.75 && fur[i * 4] === 0 && col[i * 4] > 150 && acak() < 0.05) {
+    if (Math.abs(e) > 0.02 && Math.abs(e) < 0.75 && fur[i * 4] === 0 && col[i * 4] > 80 && col[i * 4] < 130 && nor[i * 4 + 2] > 20 && acak() < 0.22) {
       const s = Math.sign(e);
-      khusus.push({ p: [...pos.subarray(i * 3, i * 3 + 3)], n: [nor[i * 4] / 127, nor[i * 4 + 1] / 127, nor[i * 4 + 2] / 127], d: [s * (0.55 + acak() * 0.3), 0.75, 0.25], L: 4 + acak() * 5, lebar: 0.17, warna: [232, 224, 212], w: [...w.subarray(i * 4, i * 4 + 4)], angkat: 0.4 });
+      khusus.push({ p: [...pos.subarray(i * 3, i * 3 + 3)], n: [nor[i * 4] / 127, nor[i * 4 + 1] / 127, nor[i * 4 + 2] / 127], d: [s * (0.35 + acak() * 0.6), 0.35 + acak() * 0.65, 0.15 + acak() * 0.25], L: 2 + acak() * 4.5, lebar: 0.085, warna: [188, 178, 171], w: [...w.subarray(i * 4, i * 4 + 4)], angkat: 0.4 });
     }
   }
   const N = jumlahBulu + khusus.length;
@@ -255,30 +256,30 @@ vSinar = vec2(sinar*.25, t);`)
       .replace("#include <color_fragment>", `
 float a = acos(clamp(vP.z,-1.,1.)); float pu = length(vec2(vP.x*1.22, vP.y)); float sudut = atan(vP.y, vP.x);
 float serat = .5+.5*sin(sudut*46.+sin(sudut*13.)*2.);
-vec3 iris = mix(vec3(.10,.115,.085), vec3(.075,.105,.12), smoothstep(uPupil,.9,pu))*(.8+.35*serat);
+vec3 iris = mix(vec3(.05,.056,.034), vec3(.115,.12,.07), smoothstep(uPupil,.9,pu))*(.8+.35*serat);
 vec3 c = mix(vec3(.004), iris, smoothstep(uPupil-.05, uPupil+.05, pu));
 c = mix(c, vec3(.03,.02,.018), smoothstep(.98,1.2,a));
 diffuseColor.rgb = c;`)
       .replace("#include <opaque_fragment>", `
 vec3 nk = normalize(vNormal);
-outgoingLight += vec3(1.,.97,.92)*(.35*smoothstep(.978,.988,dot(nk,normalize(vec3(-.34,.42,.84)))) + .08*smoothstep(.985,.995,dot(nk,normalize(vec3(.36,-.28,.89)))));
+outgoingLight = outgoingLight*.45 + vec3(1.,.97,.92)*(.35*smoothstep(.978,.988,dot(nk,normalize(vec3(-.34,.42,.84)))) + .08*smoothstep(.985,.995,dot(nk,normalize(vec3(.36,-.28,.89)))));
 #include <opaque_fragment>`);
   };
   const bolaG = new THREE.SphereGeometry(JARI_MATA, 40, 28);
-  const lidG = new THREE.SphereGeometry(JARI_MATA + 0.2, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+  const lidG = new THREE.SphereGeometry(JARI_MATA + 0.07, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2);
   const lidC = new Float32Array(lidG.attributes.position.count * 3);
   for (let i = 0; i < lidG.attributes.position.count; i++) {
-    const t = THREE.MathUtils.smoothstep(lidG.attributes.position.getY(i) / JARI_MATA, 0.16, 0.36);
-    const a = [0x2e, 0x20, 0x1d], z = [0xa8, 0x8a, 0x7c];
+    const t = THREE.MathUtils.smoothstep(lidG.attributes.position.getY(i) / JARI_MATA, 0.13, 0.3);
+    const a = [0x2e, 0x20, 0x1d], z = [0x9c, 0x97, 0x93];
     for (let k = 0; k < 3; k++) lidC[i * 3 + k] = linear[Math.round(a[k] + (z[k] - a[k]) * t)];
   }
   lidG.setAttribute("color", new THREE.BufferAttribute(lidC, 3));
   const bahanLid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
   // Bulu pendek di kelopak, rebah dari pangkal ke tepi
   const buluLid = (warna: number[]) => {
-    const n = 1500, a = [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n * 4), new Float32Array(n * 3), new Uint8Array(n * 4), new Float32Array(n * 2)], R = JARI_MATA + 0.2;
+    const n = 1500, a = [new Float32Array(n * 3), new Float32Array(n * 3), new Float32Array(n * 4), new Float32Array(n * 3), new Uint8Array(n * 4), new Float32Array(n * 2)], R = JARI_MATA + 0.07;
     for (let j = 0; j < n; j++) {
-      const y = 0.3 + acak() * 0.7, f = acak() * Math.PI * 2, r2 = Math.sqrt(1 - y * y), L = 0.6 + acak() * 0.35, t = 0.9 + acak() * 0.14;
+      const y = 0.42 + acak() * 0.58, f = acak() * Math.PI * 2, r2 = Math.sqrt(1 - y * y), L = 0.45 + acak() * 0.4, t = 0.86 + acak() * 0.14;
       a[0].set([Math.cos(f) * r2 * R, y * R, Math.sin(f) * r2 * R], j * 3); a[1].set([Math.cos(f) * r2, y, Math.sin(f) * r2], j * 3);
       a[2].set([Math.cos(f) * y * L, -r2 * L, Math.sin(f) * y * L, 0.2], j * 4); a[3].set(warna.map((v) => linear[v] * t), j * 3); a[4].set([0, 128, 0, 0], j * 4); a[5].set([L * 0.2, acak()], j * 2);
     }
@@ -292,9 +293,9 @@ outgoingLight += vec3(1.,.97,.92)*(.35*smoothstep(.978,.988,dot(nk,normalize(vec
     m.rotation.set(0, s * 0.3, s * 0.2);
     const bola = new THREE.Mesh(bolaG, bahanMata), atas = new THREE.Mesh(lidG, bahanLid), bawah = new THREE.Mesh(lidG, bahanLid);
     const putar = new THREE.Group(); putar.rotation.z = Math.PI; putar.add(bawah);
-    atas.add(buluLid([176, 158, 145])); bawah.add(buluLid([172, 152, 140]));
+    atas.add(buluLid([172, 169, 166])); bawah.add(buluLid([174, 171, 168]));
     m.add(bola, atas, putar); kepala.add(m);
-    return { bola, atas, bawah, s };
+    return { grup: m, bola, atas, bawah, s };
   });
 
   // ---- bentuk kasar untuk sentuhan
@@ -325,8 +326,9 @@ outgoingLight += vec3(1.,.97,.92)*(.35*smoothstep(.978,.988,dot(nk,normalize(vec
       uPupil.value = s.pupil;
       for (const m of mata) {
         m.bola.rotation.set(s.lirik[1], s.lirik[0] - m.s * 0.2, 0);
-        m.atas.rotation.x = THREE.MathUtils.lerp(-0.6, 0.46, s.pejam);
-        m.bawah.rotation.x = THREE.MathUtils.lerp(-0.74, -0.5, s.pejam);
+        m.grup.scale.z = 1 - 0.2 * s.pejam; // kelopak yang menutup rata dengan wajah
+        m.atas.rotation.x = THREE.MathUtils.lerp(-1.3, 0.24, s.pejam);
+        m.bawah.rotation.x = THREE.MathUtils.lerp(-1.1, -0.28, s.pejam);
       }
     },
   };

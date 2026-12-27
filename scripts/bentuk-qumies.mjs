@@ -57,33 +57,41 @@ const earLocal = (q) => {
 };
 const earOut = limb([[0, 0, -2], [0.6, 0.6, 7], [0.6, 1.4, 14.6], [0, 1.8, 21]], [[15.5, 9.6, 7], [13.8, 7.6, 6], [8.8, 4.6, 4], [2.4, 2, 2]], 26);
 const earIn = limb([[0, -3.4, -0.6], [0.6, -2.7, 7], [0.6, -1, 14], [0, 0.3, 19.4]], [[11.8, 8.4, 5], [11.4, 7.8, 5], [6.8, 4.4, 3], [1.2, 1.6, 1]], 26);
-const muzzle = limb([[0, -6, -5.4], [0, -12.2, -7.4]], [[15, 12, 12], [9.8, 7, 8]], 8);
+// Wajah mengerucut dari pipi ke moncong yang kecil
+const muzzle = limb([[0, -6, -5], [0, -12.4, -6.9]], [[14, 12, 11.6], [8.6, 6.8, 6.6]], 8);
 const bridge = limb([[0, -8, 4], [0, -12, -0.8], [0, -14.6, -5]], [7.4, 5, 4], 10);
 // Tulang rahang bawah: dari dagu, menerus ke belakang sampai sudut rahang di bawah telinga
-const jaw = limb([[1.3, -12.4, -10.5], [3.9, -7.5, -10.4], [6.4, -2, -9.2], [7.6, 2.5, -7]], [[5, 5, 4.8], [5.4, 6, 5.2], [6, 7, 6], [6.4, 7.4, 7.4]], 14);
+const jaw = limb([[0.5, -12.4, -10.9], [2.7, -7.8, -10.4], [5.5, -2, -9.1], [7.2, 2.5, -7]], [[3.2, 4.2, 3.6], [4.6, 5.6, 4.8], [6, 7, 6], [6.4, 7.4, 7.4]], 14);
 // 1 di seluruh kepala termasuk dagu, turun ke 0 di leher
 const headness = (q) => q[2] - (q[1] + 4) * (q[1] < -4 ? 0.9 : 0.25);
-const NOSE = [0, -16.3, -5.6];
-function sdHead(q) {
+// Hidung segitiga: lebar di atas, meruncing ke garis mulut
+const hidung = (q) => smin(ell([Math.abs(q[0]), q[1], q[2]], [0.95, -15.9, -5.1], [1.45, 1.15, 0.85]), ell(q, [0, -16.1, -5.9], [1.05, 1.05, 1.35]), 1);
+// Profil samping: dahi landai ke belakang, moncong maju. Bentuk dan corak wajah ditulis sebelum digeser
+const profil = (q) => [q[0], q[1] - mix(-1.5, 3, smooth(-6, 11, q[2])) * smooth(5, -6, q[1]), q[2]];
+function sdHead(asal) {
+  const q = profil(asal);
   const m = [Math.abs(q[0]), q[1], q[2]];
   let d = ell(q, [0, 0, 0], [12.4, 13, 11]);
-  d = smin(d, ell(m, [6.2, -3.6, -4.4], [5.4, 7, 5.6]), 4);
+  d = smin(d, ell(m, [6.4, -3.4, -3.4], [5.4, 7, 5.4]), 4);
   d = smin(d, muzzle(q), 3.4);
   d = smin(d, bridge(q), 3);
-  d = smin(d, ell(m, [2.5, -13.6, -8.1], [3, 2.8, 2.5]), 1.3);
+  // Pipi mengisi antara mata dan moncong, supaya mukanya tidak runcing
+  d = smin(d, ell(m, [4.4, -8.6, -5.2], [4, 4.6, 3.8]), 2.5);
+  // Bantalan kumis: dua gundukan kecil di kiri dan kanan garis bibir
+  d = smin(d, ell(m, [2.25, -13.9, -8], [2.7, 2.6, 2]), 0.8);
   d = smin(d, jaw(m), 2);
-  d = smin(d, ell(q, [0, -5, -9.4], [5, 7.5, 3.6]), 2.4);
-  d = smin(d, ell(q, [0, -12.7, -11], [3.2, 2.7, 2.3]), 1.2);
-  d = smax(d, -ell(m, [EYE[0], EYE[1] - 1.2, EYE[2]], [EYE_R + 0.35, EYE_R + 0.7, EYE_R + 0.1]), 0.9);
+  d = smin(d, ell(q, [0, -5, -9.4], [4, 7.5, 3.4]), 2.4);
+  d = smin(d, ell(q, [0, -12.3, -11.4], [2.1, 2.3, 1.65]), 0.7);
+  d = smax(d, -ell(m, [EYE[0], EYE[1] - 1.2, EYE[2]], [EYE_R + 0.05, EYE_R + 0.6, EYE_R - 0.35]), 0.5);
   if (q[2] > -4) {
     const e = earLocal(q);
     d = smin(d, smax(earOut(e), -earIn(e), 0.6), 2.6);
   }
-  return smin(d, ell(q, NOSE, [1.75, 1.05, 1.15]), 0.5);
+  return smin(d, hidung(q), 0.4);
 }
 
 // ---- badan
-const torso = limb([[0, 17, 17], [0, 11, 33], [0, 0.5, 49], [0, -5, 63]], [[34, 36, 33], [26, 31, 29], [18.5, 21.5, 22], [15, 15.5, 18]], 26);
+const torso = limb([[0, 17, 17], [0, 11, 33], [0, 0.8, 49], [0, -2.6, 63]], [[34, 36, 33], [26, 31, 29], [18.5, 20.5, 22], [14.6, 14, 18]], 26);
 const shoulder = limb([[7.8, -2, 43], [8.8, 0, 30]], [[7.6, 14, 14], [7.6, 10.5, 11]]);
 const legF = limb([[8.6, -2, 30], [8.1, -8, 16], [7.8, -10, 5]], [8.6, 6.6, 6.6]);
 const thigh = limb([[14, 20, 17], [15.5, 8, 17], [15.5, 1, 12]], [[13, 24, 27], [11.4, 21, 23], [9.4, 12.5, 14.5]]);
@@ -125,9 +133,11 @@ const tailAt = (p) => { let b = 1e9, u = 0; for (let i = 0; i <= 80; i++) { cons
 
 // ---- warna, diambil dari foto
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const C = { putih: hex("#f6f2e8"), gelap: hex("#3a3330"), tipis: hex("#75665b"), kulit: hex("#bd978a"), luka: hex("#8a5546"), kerak: hex("#a98a6c"), krem: hex("#eaddca"), hidung: hex("#3d2c29"), kusam: hex("#7d6750"), batang: hex("#ad8877") };
+const C = { putih: hex("#fbf9f5"), gelap: hex("#363230"), tipis: hex("#6b635e"), kulit: hex("#bd978a"), luka: hex("#7f584d"), kerak: hex("#a98a6c"), krem: hex("#eaddca"), hidung: hex("#442f2c"), dalam: hex("#7b5a55"), ujung: hex("#564039"), kelabu: hex("#8f8079"), kusam: hex("#7d6750"), batang: hex("#a48785") };
 const cmix = (a, b, t) => a.map((v, i) => mix(v, b[i], clamp(t)));
-const blaze = limb([[-0.6, -13, 4], [-0.4, -10, 8.4], [0.4, -4.6, 11.6], [0.8, 1, 12.6]], [8.6, 6.6, 2.8, 0.8], 14);
+const blaze = limb([[-0.8, -13, 3], [-0.8, -10.6, 7]], [8, 5], 8);
+// Bintik pangkal kumis, berderet di kedua sisi moncong
+const BINTIK = [0, 1, 2].flatMap((r) => [0, 1, 2, 3].map((c) => [2.1 + c * 1 + r * 0.2, -6.9 - r * 0.95 + c * 0.25]));
 const patches = [
   limb([[-0.4, 11, 56], [-1.6, 15, 51], [-3.4, 18, 46]], [8, 12, 7]),
   limb([[-12.2, 1, 49], [-14, 4, 43], [-15.4, 6, 36]], [9, 12, 9]),
@@ -140,20 +150,20 @@ const rimR = limb([[6.8, -0.6, 3], [6, -2.6, -2]], [2, 2.4]);
 
 // Mengembalikan warna, panjang bulu, arah rebah, dan kerapatan di satu titik
 function paint(p, n, kakiLepas) {
-  const m = [Math.abs(p[0]), p[1], p[2]], q = [p[0], p[1] - HEAD[1], p[2] - HEAD[2]];
+  const m = [Math.abs(p[0]), p[1], p[2]], q = profil([p[0], p[1] - HEAD[1], p[2] - HEAD[2]]);
   const n1 = noise(p[0] * 0.55, p[1] * 0.55, p[2] * 0.3), n2 = noise(p[0] * 1.5, p[1] * 1.5, p[2] * 1.5), n3 = noise(p[0] * 2.6 + 9, p[1] * 2.6, p[2] * 2.6);
   const inHead = smooth(-15, -8, headness(q));
   let col = C.putih, L, flow = [p[0] * 0.012, 0.42, -0.9], dens = 1;
   const legs = Math.min(sdLegF(m), pawH(m)), body = Math.min(torso(p), thigh(m));
   const legish = smooth(2.5, -1, legs - body) * smooth(33, 22, p[2]) * (p[0] < 0 && !kakiLepas && pawH(m) > 6 ? 0.25 : 1);
   L = mix(4.9, 1.4, legish);
-  if (m[0] < 9 && p[1] < -4 && p[2] > 34) L = 4.2;
+  if (m[0] < 9 && p[1] < -4 && p[2] > 34) L = 5.6;
   L = mix(L, 3.4, smooth(26, 12, p[2]) * (1 - legish));
   // Bulu lebih panjang ke arah siku, supaya kulitnya tetap tertutup saat kaki menekuk
   if (legish > 0.3) { flow = [0, 0.15, -1]; L = Math.max(L, mix(1.4, 3, smooth(10, 23, p[2]) * (0.55 + 0.45 * smooth(-0.4, 0.5, n[1])))); }
   // Perut depan dan sela kaki
   const foot = Math.min(pawF(m), pawH(m));
-  if (foot < 1.2) { L = mix(0.75, L, smooth(-0.4, 1.2, foot)); flow = [0, -0.8, -0.5]; col = cmix(C.krem, C.putih, smooth(4, 10, p[2])); if (n[2] < -0.3) { const bantalan = Math.min(pads([m[0] - 7.8, m[1] + 11.6, m[2]]), pads([m[0] - 16.4, m[1] + 3, m[2]])); L = 0.9; flow = [0, -1, -0.1]; if (bantalan < 0.22) { col = C.kulit; L = 0; } } }
+  if (foot < 1.2) { L = mix(0.75, L, smooth(-0.4, 1.2, foot)); flow = [0, -0.8, -0.5]; col = cmix(C.krem, C.putih, Math.max(0.5, smooth(1, 7, p[2]))); if (n[2] < -0.3) { const bantalan = Math.min(pads([m[0] - 7.8, m[1] + 11.6, m[2]]), pads([m[0] - 16.4, m[1] + 3, m[2]])); L = 0.9; flow = [0, -1, -0.1]; if (bantalan < 0.22) { col = C.kulit; L = 0; } } }
   let dark = 1e9;
   for (const s of patches) dark = Math.min(dark, s(p));
   col = cmix(col, C.gelap, smooth(0.7, -0.5, dark + n1 * 1.5 + n2 * 0.5));
@@ -165,45 +175,51 @@ function paint(p, n, kakiLepas) {
     hl = mix(0.55, 2.7, smooth(3, 17, fromNose));
     if (q[2] < -3 && fromNose > 12) hl = 3.2;
     hf = [q[0] * 1.1, q[1] + 16, (q[2] + 5) * 0.9];
-    // Bercak gelap di kepala, terbelah garis terang di dahi
-    let hd = Math.min(ell(q, [0, 6, 6], [15, 12.5, 12]), ell(q, [0, -5, 10], [10, 6, 4.5]), ell(q, [-3.8, -9.6, 7], [1.5, 3, 3]), ell(q, [5.6, -9, 8], [3.2, 4.5, 3]));
+    // Topi gelap di ubun-ubun; tepinya naik di tengah dahi dan turun ke pangkal telinga kiri
+    let hd = Math.min(ell(q, [0, 6, 6], [15, 12.5, 12]), ell(q, [0.6, -3, 9], [11, 9, 7]));
     const bz = blaze(q);
-    hd = Math.max(hd, -bz);
-    hc = cmix(hc, C.gelap, smooth(0.6, -0.5, hd + n1 * 1.1 + n2 * 0.5));
+    hd = Math.max(hd, 5.1 + 2.2 * Math.exp(-(((q[0] + 1.4) / 2.8) ** 2)) - 2.2 * smooth(3, 9, q[0]) - q[2] - Math.max(0, q[1] + 3) * 1.5);
+    // Dua bintik kecil di atas mata kanan
+    hd = Math.min(hd, ell(q, [-4.1, -11, 4.1], [0.75, 3, 1.35]) + 0.3, ell(q, [-2.7, -11.6, 3.6], [0.5, 3, 0.7]) + 0.5);
+    hc = cmix(hc, cmix(C.gelap, C.tipis, clamp(n3 * 0.6 + n2 * 0.25)), smooth(0.6, -0.5, hd + n1 * 1.1 + n2 * 0.5));
     // Pelipis kiri dan sisi kanan: bulu tipis kelabu
     const tp = Math.min(ell(q, [10.6, -1.4, 6], [6, 7.8, 6]), ell(q, [-12, 1.6, 6.6], [4.5, 5, 4.2]));
-    const thin = smooth(0.8, -0.8, tp + n2 * 0.9);
-    hc = cmix(hc, cmix(C.tipis, C.gelap, 0.25 + n3 * 0.3), thin); hl = mix(hl, 1.7, thin); dens = mix(dens, 0.62, thin);
+    const thin = smooth(2.4, -1.8, tp + n1 * 1.2 + n2 * 0.7);
+    hc = cmix(hc, cmix(C.tipis, C.gelap, 0.25 + n3 * 0.3), thin); hl = mix(hl, 2.2, thin); dens = mix(dens, 0.9, thin);
     // Dahi krem, batang hidung kemerahan, moncong kusam berbintik
-    hc = cmix(hc, C.krem, 0.75 * smooth(1.2, -1, bz));
-    const br = bridge(q); if (q[2] < 3) hc = cmix(hc, C.batang, 0.8 * smooth(1.2, -0.4, br) * smooth(3.5, 0, q[2]));
-    const mz = ell(q, [0, -15, -8.2], [6.6, 4.6, 4.2]);
+    hc = cmix(hc, C.krem, 0.6 * smooth(1.2, -1, bz) * smooth(0.5, 1.5, hd));
+    const br = smooth(0.9, -0.9, ell(q, [0, -14, -1.8], [2.7, 4.5, 4.2]) + n2 * 0.5); hc = cmix(hc, cmix(C.batang, n3 > 0.15 ? C.tipis : C.krem, clamp(Math.abs(n3) * 0.9)), 0.85 * br); hl *= mix(1, 0.7, br);
+    const mz = ell(q, [0, -15, -8.2], [5, 4.6, 4]);
     const speck = smooth(0.8, -0.8, mz);
-    hc = cmix(hc, C.krem, 0.7 * speck); hc = cmix(hc, C.kusam, speck * clamp(0.22 + n3 * 0.85 + n2 * 0.35));
+    hc = cmix(hc, C.krem, 0.45 * speck); hc = cmix(hc, C.kelabu, speck * clamp(0.04 + n3 * 0.3));
+    if (q[1] < -8) { let bt = 9; for (const [bx, bz2] of BINTIK) bt = Math.min(bt, Math.hypot(qm[0] - bx, q[2] - bz2)); hc = cmix(hc, C.tipis, 0.85 * smooth(0.52, 0.2, bt)); }
     // Sekitar mata: kulit lebih terbuka
-    const de = len(qm[0] - EYE[0], q[1] - EYE[1], q[2] - EYE[2]);
-    const lid = smooth(EYE_R + 2, EYE_R + 0.5, de); hc = cmix(hc, C.kulit, 0.75 * lid); hl *= mix(1, 0.3, smooth(EYE_R + 2.6, EYE_R + 0.5, de));
-    if (de < EYE_R + 0.4) { hc = cmix(C.kulit, C.hidung, 0.6); hl = 0; }
-    // Telinga
+    const de = q[1] < -6 ? Math.hypot(qm[0] - EYE[0], (q[2] - EYE[2]) * 1.19) : 99;
+    const lid = smooth(EYE_R + 2, EYE_R + 0.5, de); hc = cmix(hc, C.kulit, 0.1 * lid); hl *= mix(1, 0.6, smooth(EYE_R + 1.8, EYE_R + 0.5, de));
+    if (de < EYE_R + 0.3) { const atas = smooth(0.2, 1.4, q[2]); hc = cmix(cmix(C.kulit, C.hidung, 0.88), hc, atas); hl = 0.7 * atas; }
+    // Telinga; bulu di pangkal bawahnya pendek supaya tidak mencuat
+    hl *= mix(1, 0.4, smooth(2, 0, earOut(e)) * smooth(-7, -3, e[2]));
     if (e[2] > -1 && smax(earOut(e), -earIn(e), 0.6) < 0.7) {
       const up = smooth(-1, 4, e[2]), inner = earIn(e) < 0.5;
       const s = left ? 1 : -1, tilt = 33 * rad;
       hf = [s * Math.sin(tilt), 0.15, Math.cos(tilt)];
-      if (inner) { hc = cmix(C.kulit, C.tipis, clamp(0.12 + n2 * 0.2 + smooth(8, 18, e[2]) * 0.2)); hl = 0; }
-      else { hc = cmix(hc, cmix(C.tipis, C.kulit, 0.18 + n2 * 0.15), up); hl = mix(hl, 1.15, up); dens = mix(dens, 0.55, up); }
+      if (inner) { hc = cmix(C.dalam, C.ujung, clamp(0.1 + n2 * 0.25 + smooth(4, 18, e[2]) * 0.7)); hl = 0; }
+      else { hc = cmix(hc, cmix(C.tipis, C.gelap, 0.35 + n2 * 0.2), up); hl = mix(hl, 1.15, up); dens = mix(dens, 0.55, up); }
       const r = left ? rim(e) : rimR(e);
       const sore = smooth(0.5, -0.4, r + n2 * 0.7) * (left ? 1 : 0.7);
-      hc = cmix(hc, cmix(C.luka, C.kerak, clamp(0.35 + n3 * 0.9)), sore); if (sore > 0.4) hl = 0;
+      hc = cmix(hc, cmix(cmix(C.luka, C.ujung, smooth(1, 9, e[2])), C.kerak, clamp(0.12 + n3 * 0.8)), sore); if (sore > 0.4) hl = 0;
     }
     // Kulit terbuka di belakang telinga kiri dan kemerahan di sisi mata kiri
     const bare = smooth(0.7, -0.7, ell(q, [12.6, 8.6, -0.4], [4, 2.8, 3.5]) + n2 * 0.6);
     hc = cmix(hc, C.kulit, bare); hl = mix(hl, 0.5, bare);
     const red = smooth(0.7, -0.5, Math.min(ell(q, [11.2, -7.8, -0.6], [1.7, 1.7, 1.2]), ell(q, [11.8, -6.4, 0.6], [1.2, 1, 0.8])) + n3 * 0.5);
-    hc = cmix(hc, C.luka, 0.85 * red); hl = mix(hl, 0.25, red);
+    hc = cmix(hc, C.luka, 0.35 * red); hl = mix(hl, 0.45, red);
     // Hidung dan garis mulut
-    if (ell(q, NOSE, [1.95, 1.3, 1.35]) < 0.25) { hc = C.hidung; hl = 0; }
-    const mouth = Math.min(Math.abs(q[0]) + Math.max(0, -8.3 - q[2]) * 0.4, len(0, Math.abs(q[2] + 10.1 - Math.min(1.2, qm[0] * 0.24)), 0));
-    if (q[1] < -12 && q[2] < -6.8 && q[2] > -10.8 && qm[0] < 4.4) hc = cmix(hc, C.hidung, 0.75 * smooth(0.5, 0.15, mouth));
+    if (hidung(q) < 0.22) { hc = cmix(C.hidung, [12, 8, 8], 0.8 * smooth(0.2, -0.2, ell(qm, [1.75, -16.6, -5.35], [0.55, 0.9, 0.35]))); hl = 0; }
+// Dari hidung turun satu garis, lalu bercabang mengikuti lengkung bawah kedua bantalan kumis
+    const bibir = -9.5 - 0.75 * Math.sin(Math.min(1, qm[0] / 3.6) * Math.PI) + 0.5 * smooth(2.4, 4, qm[0]);
+    const mouth = q[2] > -9.5 ? qm[0] * 1.3 : Math.abs(q[2] - bibir);
+    if (q[1] < -10 && q[2] < -6.8 && q[2] > -10.9) hc = cmix(hc, C.hidung, 0.8 * smooth(0.55, 0.1, Math.min(mouth, Math.abs(q[2] - bibir))) * smooth(4, 2.8, qm[0]));
     col = cmix(col, hc, inHead); L = mix(L, hl, inHead); flow = flow.map((v, i) => mix(v, hf[i] / (len(...hf) || 1), inHead));
   }
   return { col, L, flow, dens };
