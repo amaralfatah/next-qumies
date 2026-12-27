@@ -1,0 +1,276 @@
+// Membentuk permukaan tubuh Qumies dan menulisnya ke public/model/qumies.bin.
+// Satuan mm. Sumbu di sini: +X kiri Qumies, -Y depan, +Z atas. Berkas hasil memakai sumbu three.js.
+// Jalankan: npm run bentuk
+import { writeFileSync } from "node:fs";
+
+const STEP = 0.7;
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+const smax = (a, b, k) => -smin(-a, -b, k);
+const len = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
+
+function ell(p, c, r) {
+  const x = p[0] - c[0], y = p[1] - c[1], z = p[2] - c[2];
+  const k0 = len(x / r[0], y / r[1], z / r[2]);
+  if (k0 < 1e-6) return -Math.min(...r);
+  return (k0 * (k0 - 1)) / len(x / r[0] ** 2, y / r[1] ** 2, z / r[2] ** 2);
+}
+const spline = (P, u) => {
+  const n = P.length - 1, i = Math.min(Math.floor(u * n), n - 1), t = u * n - i;
+  const g = (k) => P[clamp(k, 0, n)];
+  const [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+  return b.map((_, j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t ** 3));
+};
+// Rangkaian elipsoid di sepanjang lengkungan; ukuran ditulis sebagai diameter
+function limb(P, D, n = 14) {
+  const R = D.map((d) => (Array.isArray(d) ? d : [d, d, d]).map((v) => v / 2));
+  const S = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, k = u * (R.length - 1), a = Math.min(Math.floor(k), R.length - 2);
+    S.push([spline(P, u), R[a].map((v, j) => mix(v, R[a + 1][j], k - a))]);
+  }
+  return (p) => { let d = 1e9; for (const [c, r] of S) d = Math.min(d, ell(p, c, r)); return d; };
+}
+
+// ---- derau halus
+const hash = (x, y, z) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+function noise(x, y, z) {
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
+  const f = (t) => t * t * (3 - 2 * t), a = f(x - X), b = f(y - Y), c = f(z - Z);
+  const g = (i, j, k) => hash(X + i, Y + j, Z + k);
+  return mix(mix(mix(g(0, 0, 0), g(1, 0, 0), a), mix(g(0, 1, 0), g(1, 1, 0), a), b), mix(mix(g(0, 0, 1), g(1, 0, 1), a), mix(g(0, 1, 1), g(1, 1, 1), a), b), c) * 2 - 1;
+}
+
+// ---- kepala (sumbu lokal, pusat di HEAD)
+const HEAD = [0, -8, 74];
+const EYE = [6.3, -9.5, 0.2], EYE_R = 2.5;
+const rad = Math.PI / 180;
+const [ax, ay, az] = [13 * rad, 33 * rad, 26 * rad];
+const earLocal = (q) => {
+  let x = Math.abs(q[0]) - 9.2, y = q[1] - 4, z = q[2] - 4.4;
+  [x, y] = [x * Math.cos(az) + y * Math.sin(az), -x * Math.sin(az) + y * Math.cos(az)];
+  [x, z] = [x * Math.cos(ay) - z * Math.sin(ay), x * Math.sin(ay) + z * Math.cos(ay)];
+  [y, z] = [y * Math.cos(ax) + z * Math.sin(ax), -y * Math.sin(ax) + z * Math.cos(ax)];
+  return [x, y, z];
+};
+const earOut = limb([[0, 0, -2], [0.6, 0.6, 7], [0.6, 1.4, 14.6], [0, 1.8, 21]], [[15.5, 9.6, 7], [13.8, 7.6, 6], [8.8, 4.6, 4], [2.4, 2, 2]], 26);
+const earIn = limb([[0, -3.4, -0.6], [0.6, -2.7, 7], [0.6, -1, 14], [0, 0.3, 19.4]], [[11.8, 8.4, 5], [11.4, 7.8, 5], [6.8, 4.4, 3], [1.2, 1.6, 1]], 26);
+const muzzle = limb([[0, -6, -5.4], [0, -12.2, -7.4]], [[15, 12, 12], [9.8, 7, 8]], 8);
+const bridge = limb([[0, -8, 4], [0, -12, -0.8], [0, -14.6, -5]], [7.4, 5, 4], 10);
+// Tulang rahang bawah: dari dagu, menerus ke belakang sampai sudut rahang di bawah telinga
+const jaw = limb([[1.3, -12.4, -10.5], [3.9, -7.5, -10.4], [6.4, -2, -9.2], [7.6, 2.5, -7]], [[5, 5, 4.8], [5.4, 6, 5.2], [6, 7, 6], [6.4, 7.4, 7.4]], 14);
+// 1 di seluruh kepala termasuk dagu, turun ke 0 di leher
+const headness = (q) => q[2] - (q[1] + 4) * (q[1] < -4 ? 0.9 : 0.25);
+const NOSE = [0, -16.3, -5.6];
+function sdHead(q) {
+  const m = [Math.abs(q[0]), q[1], q[2]];
+  let d = ell(q, [0, 0, 0], [12.4, 13, 11]);
+  d = smin(d, ell(m, [6.2, -3.6, -4.4], [5.4, 7, 5.6]), 4);
+  d = smin(d, muzzle(q), 3.4);
+  d = smin(d, bridge(q), 3);
+  d = smin(d, ell(m, [2.5, -13.6, -8.1], [3, 2.8, 2.5]), 1.3);
+  d = smin(d, jaw(m), 2);
+  d = smin(d, ell(q, [0, -5, -9.4], [5, 7.5, 3.6]), 2.4);
+  d = smin(d, ell(q, [0, -12.7, -11], [3.2, 2.7, 2.3]), 1.2);
+  d = smax(d, -ell(m, [EYE[0], EYE[1] - 1.2, EYE[2]], [EYE_R + 0.35, EYE_R + 0.7, EYE_R + 0.1]), 0.9);
+  if (q[2] > -4) {
+    const e = earLocal(q);
+    d = smin(d, smax(earOut(e), -earIn(e), 0.6), 2.6);
+  }
+  return smin(d, ell(q, NOSE, [1.75, 1.05, 1.15]), 0.5);
+}
+
+// ---- badan
+const torso = limb([[0, 17, 17], [0, 11, 33], [0, 0.5, 49], [0, -5, 63]], [[34, 36, 33], [26, 31, 29], [18.5, 21.5, 22], [15, 15.5, 18]], 26);
+const shoulder = limb([[7.8, -2, 43], [8.8, 0, 30]], [[7.6, 14, 14], [7.6, 10.5, 11]]);
+const legF = limb([[8.6, -2, 30], [8.1, -8, 16], [7.8, -10, 5]], [8.6, 6.6, 6.6]);
+const thigh = limb([[14, 20, 17], [15.5, 8, 17], [15.5, 1, 12]], [[13, 24, 27], [11.4, 21, 23], [9.4, 12.5, 14.5]]);
+const shin = limb([[15.5, 14, 3.6], [16, 0, 3.4]], [7.5, 7.6]);
+const JARI = [[-3, -4, 2.6, 2.8], [-1.05, -5.2, 2.8, 2.9], [1.05, -5.2, 2.8, 2.9], [3, -4, 2.6, 2.8]];
+function paw(x, y, z) {
+  const q = [x, y, z];
+  let d = ell(q, [0, 0, 3.8], [4.3, 5.5, 3.4]);
+  for (const [tx, ty, tz, ry] of JARI) d = smin(d, ell(q, [tx, ty, tz], [1.6, ry, 2.2]), 0.6);
+  return smin(d, pads(q), 0.25);
+}
+// Bantalan telapak: satu bantalan besar berlekuk tiga, dan satu bantalan lonjong di tiap jari
+function pads(q) {
+  let d = smin(ell(q, [0, 0.2, 0.75], [1.7, 1.7, 0.95]), ell([Math.abs(q[0]), q[1], q[2]], [1.45, 1.3, 0.8], [1.15, 1.25, 0.9]), 0.5);
+  for (const [tx, ty] of JARI) d = Math.min(d, ell(q, [tx * 1.04, ty - 0.5, 0.85], [0.92, 1.3, 0.95]));
+  return d;
+}
+const pawF = (m) => paw(m[0] - 7.8, m[1] + 11.6, m[2]);
+const pawH = (m) => paw(m[0] - 16.4, m[1] + 3, m[2]);
+const sdLegF = (m) => smin(legF(m), pawF(m), 1.5);
+const sdHaunch = (m) => smin(smin(thigh(m), shin(m), 3), pawH(m), 1.5);
+function sdBody(p) {
+  const m = [Math.abs(p[0]), p[1], p[2]];
+  let d = torso(p);
+  d = smin(d, ell(p, [0, -7.5, 46], [7.4, 6, 11]), 6);
+  d = smin(d, shoulder(m), 6);
+  // Kaki kanan depan dibuat terpisah (sdPaw) supaya bisa terangkat tanpa menarik kulit di dekatnya
+  if (p[0] > 0) d = smin(d, sdLegF(m), 3);
+  d = smin(d, sdHaunch(m), 4);
+  d = smin(d, sdHead([p[0] - HEAD[0], p[1] - HEAD[1], p[2] - HEAD[2]]), 3);
+  return smax(d, -p[2], 0.4);
+}
+const legLoose = limb([[8.4, -1.5, 34], [8.4, -3.4, 27], [8.1, -8, 16], [7.8, -10, 5]], [[7.2, 8.6, 9], 8.4, 6.7, 6.6], 24);
+const sdPaw = (p) => { const m = [-p[0], p[1], p[2]]; return smax(smin(legLoose(m), pawF(m), 1.5), -p[2], 0.4); };
+const TAIL = [[0, 29, 9], [11, 34, 5.4], [21.5, 28.5, 4.4], [27.6, 11, 4.2], [27.4, -5, 3.9], [21.5, -18, 3.2], [15.5, -23.5, 2.6]];
+const TAIL_D = [9, 8, 7.4, 7, 6.2, 4.6, 2];
+const tail = limb(TAIL, TAIL_D, 48);
+const tailAt = (p) => { let b = 1e9, u = 0; for (let i = 0; i <= 80; i++) { const c = spline(TAIL, i / 80), d = len(p[0] - c[0], p[1] - c[1], p[2] - c[2]); if (d < b) { b = d; u = i / 80; } } return u; };
+
+// ---- warna, diambil dari foto
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const C = { putih: hex("#f6f2e8"), gelap: hex("#3a3330"), tipis: hex("#75665b"), kulit: hex("#bd978a"), luka: hex("#8a5546"), kerak: hex("#a98a6c"), krem: hex("#eaddca"), hidung: hex("#3d2c29"), kusam: hex("#7d6750"), batang: hex("#ad8877") };
+const cmix = (a, b, t) => a.map((v, i) => mix(v, b[i], clamp(t)));
+const blaze = limb([[-0.6, -13, 4], [-0.4, -10, 8.4], [0.4, -4.6, 11.6], [0.8, 1, 12.6]], [8.6, 6.6, 2.8, 0.8], 14);
+const patches = [
+  limb([[-0.4, 11, 56], [-1.6, 15, 51], [-3.4, 18, 46]], [8, 12, 7]),
+  limb([[-12.2, 1, 49], [-14, 4, 43], [-15.4, 6, 36]], [9, 12, 9]),
+  limb([[-9, 24, 42], [-14, 28, 35]], [7, 8]),
+  limb([[-12, 36, 5], [2, 38, 8], [16, 33, 15]], [11, 14, 16]),
+];
+const RIM = [[0.2, 1.2, 21], [2.6, 0.6, 16.6], [5, 0, 11.6], [6.8, -0.4, 6], [7.2, -1.2, 1.4], [6, -2.6, -2]];
+const rim = limb(RIM, [2.4, 2.4, 2.7, 3.1, 3.4, 3.2], 30);
+const rimR = limb([[6.8, -0.6, 3], [6, -2.6, -2]], [2, 2.4]);
+
+// Mengembalikan warna, panjang bulu, arah rebah, dan kerapatan di satu titik
+function paint(p, n, kakiLepas) {
+  const m = [Math.abs(p[0]), p[1], p[2]], q = [p[0], p[1] - HEAD[1], p[2] - HEAD[2]];
+  const n1 = noise(p[0] * 0.55, p[1] * 0.55, p[2] * 0.3), n2 = noise(p[0] * 1.5, p[1] * 1.5, p[2] * 1.5), n3 = noise(p[0] * 2.6 + 9, p[1] * 2.6, p[2] * 2.6);
+  const inHead = smooth(-15, -8, headness(q));
+  let col = C.putih, L, flow = [p[0] * 0.012, 0.42, -0.9], dens = 1;
+  const legs = Math.min(sdLegF(m), pawH(m)), body = Math.min(torso(p), thigh(m));
+  const legish = smooth(2.5, -1, legs - body) * smooth(33, 22, p[2]) * (p[0] < 0 && !kakiLepas && pawH(m) > 6 ? 0.25 : 1);
+  L = mix(4.9, 1.4, legish);
+  if (m[0] < 9 && p[1] < -4 && p[2] > 34) L = 4.2;
+  L = mix(L, 3.4, smooth(26, 12, p[2]) * (1 - legish));
+  // Bulu lebih panjang ke arah siku, supaya kulitnya tetap tertutup saat kaki menekuk
+  if (legish > 0.3) { flow = [0, 0.15, -1]; L = Math.max(L, mix(1.4, 3, smooth(10, 23, p[2]) * (0.55 + 0.45 * smooth(-0.4, 0.5, n[1])))); }
+  // Perut depan dan sela kaki
+  const foot = Math.min(pawF(m), pawH(m));
+  if (foot < 1.2) { L = mix(0.75, L, smooth(-0.4, 1.2, foot)); flow = [0, -0.8, -0.5]; col = cmix(C.krem, C.putih, smooth(4, 10, p[2])); if (n[2] < -0.3) { const bantalan = Math.min(pads([m[0] - 7.8, m[1] + 11.6, m[2]]), pads([m[0] - 16.4, m[1] + 3, m[2]])); L = 0.9; flow = [0, -1, -0.1]; if (bantalan < 0.22) { col = C.kulit; L = 0; } } }
+  let dark = 1e9;
+  for (const s of patches) dark = Math.min(dark, s(p));
+  col = cmix(col, C.gelap, smooth(0.7, -0.5, dark + n1 * 1.5 + n2 * 0.5));
+
+  if (inHead > 0) {
+    let hc = C.putih, hl, hf;
+    const e = earLocal(q), left = p[0] > 0, qm = [Math.abs(q[0]), q[1], q[2]];
+    const fromNose = len(q[0], q[1] + 16, q[2] + 5);
+    hl = mix(0.55, 2.7, smooth(3, 17, fromNose));
+    if (q[2] < -3 && fromNose > 12) hl = 3.2;
+    hf = [q[0] * 1.1, q[1] + 16, (q[2] + 5) * 0.9];
+    // Bercak gelap di kepala, terbelah garis terang di dahi
+    let hd = Math.min(ell(q, [0, 6, 6], [15, 12.5, 12]), ell(q, [0, -5, 10], [10, 6, 4.5]), ell(q, [-3.8, -9.6, 7], [1.5, 3, 3]), ell(q, [5.6, -9, 8], [3.2, 4.5, 3]));
+    const bz = blaze(q);
+    hd = Math.max(hd, -bz);
+    hc = cmix(hc, C.gelap, smooth(0.6, -0.5, hd + n1 * 1.1 + n2 * 0.5));
+    // Pelipis kiri dan sisi kanan: bulu tipis kelabu
+    const tp = Math.min(ell(q, [10.6, -1.4, 6], [6, 7.8, 6]), ell(q, [-12, 1.6, 6.6], [4.5, 5, 4.2]));
+    const thin = smooth(0.8, -0.8, tp + n2 * 0.9);
+    hc = cmix(hc, cmix(C.tipis, C.gelap, 0.25 + n3 * 0.3), thin); hl = mix(hl, 1.7, thin); dens = mix(dens, 0.62, thin);
+    // Dahi krem, batang hidung kemerahan, moncong kusam berbintik
+    hc = cmix(hc, C.krem, 0.75 * smooth(1.2, -1, bz));
+    const br = bridge(q); if (q[2] < 3) hc = cmix(hc, C.batang, 0.8 * smooth(1.2, -0.4, br) * smooth(3.5, 0, q[2]));
+    const mz = ell(q, [0, -15, -8.2], [6.6, 4.6, 4.2]);
+    const speck = smooth(0.8, -0.8, mz);
+    hc = cmix(hc, C.krem, 0.7 * speck); hc = cmix(hc, C.kusam, speck * clamp(0.22 + n3 * 0.85 + n2 * 0.35));
+    // Sekitar mata: kulit lebih terbuka
+    const de = len(qm[0] - EYE[0], q[1] - EYE[1], q[2] - EYE[2]);
+    const lid = smooth(EYE_R + 2, EYE_R + 0.5, de); hc = cmix(hc, C.kulit, 0.75 * lid); hl *= mix(1, 0.3, smooth(EYE_R + 2.6, EYE_R + 0.5, de));
+    if (de < EYE_R + 0.4) { hc = cmix(C.kulit, C.hidung, 0.6); hl = 0; }
+    // Telinga
+    if (e[2] > -1 && smax(earOut(e), -earIn(e), 0.6) < 0.7) {
+      const up = smooth(-1, 4, e[2]), inner = earIn(e) < 0.5;
+      const s = left ? 1 : -1, tilt = 33 * rad;
+      hf = [s * Math.sin(tilt), 0.15, Math.cos(tilt)];
+      if (inner) { hc = cmix(C.kulit, C.tipis, clamp(0.12 + n2 * 0.2 + smooth(8, 18, e[2]) * 0.2)); hl = 0; }
+      else { hc = cmix(hc, cmix(C.tipis, C.kulit, 0.18 + n2 * 0.15), up); hl = mix(hl, 1.15, up); dens = mix(dens, 0.55, up); }
+      const r = left ? rim(e) : rimR(e);
+      const sore = smooth(0.5, -0.4, r + n2 * 0.7) * (left ? 1 : 0.7);
+      hc = cmix(hc, cmix(C.luka, C.kerak, clamp(0.35 + n3 * 0.9)), sore); if (sore > 0.4) hl = 0;
+    }
+    // Kulit terbuka di belakang telinga kiri dan kemerahan di sisi mata kiri
+    const bare = smooth(0.7, -0.7, ell(q, [12.6, 8.6, -0.4], [4, 2.8, 3.5]) + n2 * 0.6);
+    hc = cmix(hc, C.kulit, bare); hl = mix(hl, 0.5, bare);
+    const red = smooth(0.7, -0.5, Math.min(ell(q, [11.2, -7.8, -0.6], [1.7, 1.7, 1.2]), ell(q, [11.8, -6.4, 0.6], [1.2, 1, 0.8])) + n3 * 0.5);
+    hc = cmix(hc, C.luka, 0.85 * red); hl = mix(hl, 0.25, red);
+    // Hidung dan garis mulut
+    if (ell(q, NOSE, [1.95, 1.3, 1.35]) < 0.25) { hc = C.hidung; hl = 0; }
+    const mouth = Math.min(Math.abs(q[0]) + Math.max(0, -8.3 - q[2]) * 0.4, len(0, Math.abs(q[2] + 10.1 - Math.min(1.2, qm[0] * 0.24)), 0));
+    if (q[1] < -12 && q[2] < -6.8 && q[2] > -10.8 && qm[0] < 4.4) hc = cmix(hc, C.hidung, 0.75 * smooth(0.5, 0.15, mouth));
+    col = cmix(col, hc, inHead); L = mix(L, hl, inHead); flow = flow.map((v, i) => mix(v, hf[i] / (len(...hf) || 1), inHead));
+  }
+  return { col, L, flow, dens };
+}
+
+// ---- permukaan: naive surface nets
+function surface(sd, lo, hi, step) {
+  const N = lo.map((v, i) => Math.ceil((hi[i] - v) / step) + 1), [nx, ny, nz] = N;
+  const F = new Float32Array(nx * ny * nz), at = (i, j, k) => i + nx * (j + ny * k);
+  const K = 4, pos = (i, j, k) => [lo[0] + i * step, lo[1] + j * step, lo[2] + k * step];
+  // Petak kasar dulu, supaya daerah yang jauh dari permukaan dilewati
+  for (let k = 0; k < nz; k += K) for (let j = 0; j < ny; j += K) for (let i = 0; i < nx; i += K) {
+    const c = pos(i + K / 2, j + K / 2, k + K / 2), d = sd(c), far = Math.abs(d) > step * K * 1.6 + 1;
+    for (let c2 = k; c2 < Math.min(nz, k + K); c2++) for (let b = j; b < Math.min(ny, j + K); b++) for (let a = i; a < Math.min(nx, i + K); a++) F[at(a, b, c2)] = far ? d : sd(pos(a, b, c2));
+  }
+  const V = [], id = new Int32Array(nx * ny * nz).fill(-1), T = [];
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let s = [0, 0, 0], c = 0;
+    const f = []; for (let b = 0; b < 8; b++) f.push(F[at(i + (b & 1), j + ((b >> 1) & 1), k + (b >> 2))]);
+    for (let a = 0; a < 8; a++) for (const bit of [1, 2, 4]) if (!(a & bit)) { const b = a | bit; if (f[a] < 0 !== f[b] < 0) { const t = f[a] / (f[a] - f[b]); s[0] += (a & 1) + (bit === 1 ? t : 0); s[1] += ((a >> 1) & 1) + (bit === 2 ? t : 0); s[2] += (a >> 2) + (bit === 4 ? t : 0); c++; } }
+    if (c) { id[at(i, j, k)] = V.length; V.push([lo[0] + (i + s[0] / c) * step, lo[1] + (j + s[1] / c) * step, lo[2] + (k + s[2] / c) * step]); }
+  }
+  const quad = (a, b, c, d, flip) => flip ? T.push(a, c, b, a, d, c) : T.push(a, b, c, a, c, d);
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const f = F[at(i, j, k)] < 0;
+    if (f !== F[at(i + 1, j, k)] < 0) quad(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)], !f);
+    if (f !== F[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !f);
+    if (f !== F[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !f);
+  }
+  const grad = (p, h = 0.25) => { const g = [0, 1, 2].map((a) => { const u = [...p], v = [...p]; u[a] += h; v[a] -= h; return sd(u) - sd(v); }), l = len(...g) || 1; return g.map((x) => x / l); };
+  for (const v of V) { const g = grad(v), d = sd(v); for (let a = 0; a < 3; a++) v[a] -= g[a] * d * 0.9; }
+  return { V, T, G: V.map((v) => grad(v)) };
+}
+
+console.time("bentuk");
+const A = surface(sdBody, [-32, -30, -1.4], [32, 42, 101], STEP);
+const B = surface((p) => smax(tail(p), -p[2] + 0.1, 0.3), [-8, -28, -1], [34, 41, 16], STEP);
+const D = surface(sdPaw, [-15, -21, -1.4], [-2, 6, 41], 0.42);
+const nv = A.V.length + D.V.length + B.V.length, awalKaki = A.V.length, awalEkor = awalKaki + D.V.length;
+const idx = Uint32Array.from([...A.T, ...D.T.map((i) => i + awalKaki), ...B.T.map((i) => i + awalEkor)]);
+const sdAll = (p) => Math.min(sdBody(p), sdPaw(p), tail(p), p[2] + 0.2);
+const sdTanpaKaki = (p) => Math.min(sdBody(p), tail(p), p[2] + 0.2);
+const buf = { pos: new Float32Array(nv * 3), nor: new Int8Array(nv * 4), flow: new Int8Array(nv * 4), col: new Uint8Array(nv * 4), w: new Uint8Array(nv * 4), fur: new Uint8Array(nv * 4) };
+const toThree = ([x, y, z]) => [x, z, -y];
+[...A.V, ...D.V, ...B.V].forEach((p, i) => {
+  const isTail = i >= awalEkor, isPaw = !isTail && i >= awalKaki, n = isTail ? B.G[i - awalEkor] : isPaw ? D.G[i - awalKaki] : A.G[i];
+  let r = isTail ? null : paint(p, n, isPaw), u = 0;
+  if (isTail) {
+    u = tailAt(p); const a = spline(TAIL, Math.max(0, u - 0.02)), b = spline(TAIL, Math.min(1, u + 0.02));
+    r = { col: cmix(C.gelap, C.tipis, 0.12 + 0.15 * noise(...p.map((v) => v * 0.8))), L: mix(3.6, 2.6, u), flow: b.map((v, k) => v - a[k]), dens: 1 };
+  }
+  let ao = 0; for (const h of [1, 2.2, 4, 7, 11]) ao += clamp((h - (isPaw || isTail ? sdAll : sdTanpaKaki)(p.map((v, k) => v + n[k] * h))) / h) / 5;
+  if (isPaw) ao *= mix(1, 0.4, smooth(9, 24, p[2]));
+  const dn = r.flow[0] * n[0] + r.flow[1] * n[1] + r.flow[2] * n[2]; let f = r.flow.map((v, k) => v - n[k] * dn); const fl = len(...f) || 1; f = f.map((v) => v / fl);
+  const q = [p[0], p[1] - HEAD[1], p[2] - HEAD[2]], e = earLocal(q);
+  const wHead = isTail ? 0 : smooth(-20, -8, headness(q));
+  const wEar = !isTail && q[2] > 0 && earOut(e) < 1 ? smooth(0, 8, e[2]) : 0;
+  // Kulit dan bulu di sekitar bahu kanan ikut tertarik saat lengannya terangkat
+  const tb = clamp((40 - p[2]) / 14), wLeg = isPaw ? 1 : isTail ? 0 : 0.85 * smooth(11, 4, len(p[0] + 8.4, p[1] + 1 + tb * 1.5, p[2] - 40 + tb * 14)) * smooth(-1, -5, p[0]) * smooth(20, 27, p[2]);
+  buf.pos.set(toThree(p), i * 3);
+  buf.nor.set([...toThree(n).map((v) => Math.round(v * 127)), 0], i * 4);
+  buf.flow.set([...toThree(f).map((v) => Math.round(v * 127)), 0], i * 4);
+  buf.col.set([...r.col.map(Math.round), Math.round(255 * (1 - ao))], i * 4);
+  // kepala, telinga (128 = tidak ada; >128 kiri; <128 kanan), ekor, kaki kanan depan
+  buf.w.set([wHead * 255, 128 + Math.round(127 * wEar) * (p[0] > 0 ? 1 : -1), u * 255, wLeg * 255].map(Math.round), i * 4);
+  buf.fur.set([Math.round(clamp(r.L / 8) * 255), Math.round(clamp(r.dens) * 255), 0, 0], i * 4);
+});
+writeFileSync(new URL("../public/model/qumies.bin", import.meta.url), Buffer.concat([Buffer.from(Uint32Array.of(nv, idx.length).buffer), ...[buf.pos, buf.nor, buf.flow, buf.col, buf.w, buf.fur, idx].map((a) => Buffer.from(a.buffer))]));
+console.timeEnd("bentuk");
+console.log({ titik: nv, segitiga: idx.length / 3 });

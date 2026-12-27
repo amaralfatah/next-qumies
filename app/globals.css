@@ -1,49 +1,98 @@
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --selimut: #1d4157;
+  --gading: #f4f1e8;
+  --bercak: #1d1c20;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* { box-sizing: border-box; margin: 0; }
+
+html, body { height: 100%; }
+
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--selimut);
+  color: var(--gading);
+  font-family: var(--font-besley), Rockwell, Georgia, serif;
 }
 
-html {
+main { position: relative; overflow: clip; height: 100vh; height: 100dvh; }
+
+.kanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
+  touch-action: none;
+  opacity: 0;
+  transition: opacity 900ms ease-out;
+}
+.kanvas.tampak { opacity: 1; }
+
+.judul {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + clamp(18px, 4vh, 40px));
+  left: calc(env(safe-area-inset-left) + clamp(18px, 4vw, 52px));
+  pointer-events: none;
+  isolation: isolate;
+  text-shadow: 0 1px 14px rgb(10 30 42 / 0.55);
+}
+.judul::before {
+  content: "";
+  position: absolute;
+  inset: -90px -160px -110px -90px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(16 42 58 / 0.62), rgb(16 42 58 / 0));
+}
+.judul h1 { font-size: clamp(2.6rem, 7vw, 5.4rem); font-weight: 900; line-height: 1; letter-spacing: -0.01em; }
+.judul p { margin-top: 0.5em; max-width: 22ch; font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.4; }
+
+.tengah { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 1.15rem; line-height: 1.5; }
+
+.bawah {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 20px) calc(env(safe-area-inset-left) + 16px);
+  text-align: center;
+  pointer-events: none;
+}
+.pesan { position: relative; overflow: clip; width: fit-content; min-height: 2em; margin: 0 auto 12px; padding: 0.25em 0.9em; border-radius: 1em; background: rgb(20 28 36 / 0.72); line-height: 1.5; }
+.pesan:has(p:empty) { background: none; }
+/* Memendek sampai kamera kembali ke Qumies */
+.garis { position: absolute; inset: auto 0 0; height: 3px; background: #e8a5ad; scale: 0 1; }
+.tombol { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.tombol button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--gading);
+  color: var(--bercak);
+  font-family: inherit;
+  font-size: 0.98rem;
+  font-weight: 500;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.tombol button:hover { background: #fff; }
+.tombol button:active { background: #dcd5c3; }
+.tombol button:focus-visible { outline: 3px solid #e8a5ad; outline-offset: 3px; }
+
+@media (max-width: 359px) {
+  .pesan { font-size: 0.94rem; }
+  .tombol button { padding: 0 14px; font-size: 0.94rem; }
 }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+/* HP yang dimiringkan: ruang tingginya sempit, jadi Qumies yang diutamakan */
+@media (max-height: 480px) {
+  .judul h1 { font-size: 2.2rem; }
+  .judul p { font-size: 0.95rem; }
+  .bawah { padding-bottom: calc(env(safe-area-inset-bottom) + 10px); }
+  .pesan { margin-bottom: 6px; font-size: 0.9rem; }
+  .tombol button { padding: 0 14px; font-size: 0.9rem; }
 }
 
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .kanvas { transition: none; }
 }
